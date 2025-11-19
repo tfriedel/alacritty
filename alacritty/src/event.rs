@@ -1378,7 +1378,10 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
             // We remove `\x1b` to ensure it's impossible for the pasted text to write the bracketed
             // paste end escape `\x1b[201~` and `\x03` since some shells incorrectly terminate
             // bracketed paste when they receive it.
-            let filtered = text.replace(['\x1b', '\x03'], "");
+            //
+            // We also normalize Windows line endings (CRLF -> LF) to prevent ConPTY from treating
+            // \r and \n as separate line breaks, which would cause double spacing.
+            let filtered = text.replace(['\x1b', '\x03'], "").replace("\r\n", "\n");
             self.write_to_pty(filtered.into_bytes());
 
             self.write_to_pty(&b"\x1b[201~"[..]);
@@ -1396,9 +1399,9 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
                 // Enter key produces).
                 text.replace("\r\n", "\r").replace('\n', "\r").into_bytes()
             } else {
-                // When we explicitly disable bracketed paste don't manipulate with the input,
-                // so we pass user input as is.
-                text.to_owned().into_bytes()
+                // Normalize Windows line endings to prevent ConPTY from treating \r and \n
+                // as separate line breaks, which would cause double spacing.
+                text.replace("\r\n", "\n").into_bytes()
             };
 
             self.write_to_pty(payload);
